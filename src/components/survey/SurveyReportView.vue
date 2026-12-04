@@ -10,10 +10,12 @@ import Tooltip from "primevue/tooltip";
 import type { Survey } from "@/domain/survey/surveyTypes";
 import { MissingTokenError } from "@/services/pollyApi";
 import {
+	exportParticipationCsv,
 	exportReportCsv,
 	loadReportSummary,
 	type ExportProgress,
-	type ReportSummary
+	type ReportSummary,
+	type ReportType
 } from "@/services/surveyReportService";
 import { downloadBlob } from "@/utils/download";
 import { useAppStore } from "@/stores/appStore";
@@ -52,6 +54,18 @@ function daysAgo(days: number): Date {
 const fromDate = ref<Date | null>(startOfDay(daysAgo(DEFAULT_RANGE_DAYS - 1)));
 const toDate = ref<Date | null>(endOfDay(new Date()));
 const selectedVersion = ref<number | null>(null);
+const reportType = ref<ReportType>("events");
+
+const reportTypeOptions = computed(() => [
+	{ label: t("report.types.events"), value: "events" as ReportType },
+	{ label: t("report.types.participation"), value: "participation" as ReportType }
+]);
+
+/** Feste Kennung im Dateinamen, unabhängig von der Sprache der Oberfläche. */
+const REPORT_FILE_SUFFIX: Record<ReportType, string> = {
+	events: "ereignisbasiert",
+	participation: "teilnahmebasiert"
+};
 
 const summary = ref<ReportSummary | null>(null);
 /** Erhöht sich bei jeder Live-Aktualisierung mit tatsächlich geänderten Werten; über :key an der
@@ -160,11 +174,6 @@ const canDownload = computed(
 		!!summary.value &&
 		summary.value.sessions > 0
 );
-
-function formatDateParam(date: Date): string {
-	const pad = (n: number) => String(n).padStart(2, "0");
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 function toErrorMessage(error: unknown): string {
 	if (error instanceof MissingTokenError) return t("report.errors.missingToken");
@@ -286,15 +295,19 @@ async function handleDownload(): Promise<void> {
 
 	try {
 		const range = currentRange();
-		const blob = await exportReportCsv(range, {
+		const type = reportType.value;
+		const options = {
 			signal: controller.signal,
 			version: selectedVersion.value,
-			onProgress: progress => {
+			onProgress: (progress: ExportProgress) => {
 				downloadProgress.value = progress;
 			}
-		});
-		const versionSuffix = selectedVersion.value !== null ? `_v${selectedVersion.value}` : "";
-		const filename = `${props.survey.name}_${formatDateParam(fromDate.value!)}_${formatDateParam(toDate.value!)}${versionSuffix}.csv`;
+		};
+		const blob =
+			type === "participation"
+				? await exportParticipationCsv(range, { ...options, survey: props.survey })
+				: await exportReportCsv(range, options);
+		const filename = `${props.survey.name}_${REPORT_FILE_SUFFIX[type]}_${props.surveyId}.csv`;
 		downloadBlob(blob, filename);
 	} catch (error) {
 		if (!isAbortError(error)) errorMessage.value = toErrorMessage(error);
@@ -387,6 +400,18 @@ onBeforeUnmount(() => {
 						optionLabel="label"
 						optionValue="value"
 						:disabled="isDownloading || !summary || Object.keys(summary.versions).length === 0"
+					/>
+				</div>
+				<div class="flex flex-col gap-1">
+					<span id="report-type-label" class="text-sm text-[var(--p-surface-600)]">{{ t("report.type") }}</span>
+					<Select
+						v-model="reportType"
+						inputId="report-type"
+						ariaLabelledby="report-type-label"
+						:options="reportTypeOptions"
+						optionLabel="label"
+						optionValue="value"
+						:disabled="isDownloading"
 					/>
 				</div>
 			</div>

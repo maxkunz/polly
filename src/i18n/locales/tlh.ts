@@ -431,6 +431,11 @@ export const tlh: MessageSchema = {
 		},
 		hint: "yu'ghItlh qep tagh (jang wa'DIch) poH 'oH.",
 		version: "yu'ghItlh mI'",
+		type: "ja' Segh",
+		types: {
+			events: "wanI' (wa' tlhegh jang)",
+			participation: "ghoS (wa' tlhegh ghoS)"
+		},
 		allVersions: "mI'mey Hoch",
 		versionOption: "v{version} ({sessions} qep)",
 		summary: {

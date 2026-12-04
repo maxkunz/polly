@@ -1,6 +1,6 @@
 import { iterateSessions, type SessionQueryParams } from "../shared/survey_sessions";
 import { resolveTenantContext } from "../shared/tenant_auth";
-import { CSV_HEADER, sessionToCsvRows, type ExportSession } from "./csv";
+import { CSV_HEADER, sessionToCsvRows, sessionToParticipationRecord, type ExportSession } from "./csv";
 import { createSummary, openSlices, summarizeSlices, type SummarySlice } from "../shared/session_summary";
 
 type AnyApiGwEvent = any;
@@ -31,7 +31,10 @@ function jsonResponse(statusCode: number, body: unknown): AnyResult {
   };
 }
 
-type ParseResult = { params: SessionQueryParams } | { error: AnyResult };
+/** `answers`: CSV mit einer Zeile pro Antwort (ereignisbasiert), `sessions`: JSON mit einem Datensatz pro Sitzung (teilnahmebasiert). */
+type ExportLayout = "answers" | "sessions";
+
+type ParseResult = { params: SessionQueryParams; layout: ExportLayout } | { error: AnyResult };
 
 function toIso(raw: unknown): string | null {
   const text = String(raw ?? "").trim();
@@ -65,6 +68,12 @@ function parseParams(event: AnyApiGwEvent, tenantId: string): ParseResult {
     }
   }
 
+  const rawLayout = String(query.layout ?? "").trim() || "answers";
+  if (rawLayout !== "answers" && rawLayout !== "sessions") {
+    return { error: jsonResponse(400, { message: "layout must be answers or sessions" }) };
+  }
+  const layout: ExportLayout = rawLayout;
+
   let exclusiveStartKey: Record<string, any> | undefined;
   if (query.cursor) {
     try {
@@ -84,7 +93,7 @@ function parseParams(event: AnyApiGwEvent, tenantId: string): ParseResult {
     }
   }
 
-  return { params: { surveyId, fromIso, toIso: toIsoValue, version, exclusiveStartKey } };
+  return { params: { surveyId, fromIso, toIso: toIsoValue, version, exclusiveStartKey }, layout };
 }
 
 function encodeCursor(key: Record<string, any>): string {
@@ -101,9 +110,11 @@ function resumeCursor(lastKey: Record<string, any> | undefined, params: SessionQ
 }
 
 /**
- * GET /survey-responses/export?surveyId&from&to[&version][&cursor]
+ * GET /survey-responses/export?surveyId&from&to[&version][&layout][&cursor]
  * Liefert ein Teilstück der CSV; bei vorhandenem Header x-next-cursor muss der Aufrufer fortsetzen.
  * Die Kopfzeile steht nur im ersten Teilstück (ohne cursor).
+ * Mit layout=sessions stattdessen JSON `{ sessions: ParticipationRecord[] }` (Zellen bereits CSV-formatiert):
+ * die Fragespalten stehen erst nach dem letzten Teilstück fest, deshalb baut das Frontend die Datei.
  */
 async function exportCsv(
   event: AnyApiGwEvent,
@@ -112,10 +123,12 @@ async function exportCsv(
 ): Promise<AnyResult> {
   const parsed = parseParams(event, tenantId);
   if ("error" in parsed) return parsed.error;
-  const { params } = parsed;
+  const { params, layout } = parsed;
 
   const lines: string[] = [];
-  if (!params.exclusiveStartKey) lines.push(CSV_HEADER);
+  // layout=sessions: Datensätze bereits serialisiert, damit jeder nur einmal durch JSON.stringify geht.
+  const records: string[] = [];
+  if (layout === "answers" && !params.exclusiveStartKey) lines.push(CSV_HEADER);
 
   let bytes = 0;
   let sessions = 0;
@@ -128,20 +141,35 @@ async function exportCsv(
       nextCursor = resumeCursor(lastKey, params);
       break;
     }
-    const sessionRows = sessionToCsvRows(session);
-    for (const row of sessionRows) {
-      lines.push(row);
-      bytes += Buffer.byteLength(row) + 2;
+    if (layout === "sessions") {
+      const record = sessionToParticipationRecord(session);
+      if (record) {
+        const json = JSON.stringify(record);
+        records.push(json);
+        bytes += Buffer.byteLength(json) + 1;
+        rows += 1;
+      }
+    } else {
+      const sessionRows = sessionToCsvRows(session);
+      for (const row of sessionRows) {
+        lines.push(row);
+        bytes += Buffer.byteLength(row) + 2;
+      }
+      rows += sessionRows.length;
     }
     sessions += 1;
-    rows += sessionRows.length;
     lastKey = key;
   }
 
-  const body = lines.length > 0 ? lines.join("\r\n") + "\r\n" : "";
+  const body =
+    layout === "sessions"
+      ? `{"sessions":[${records.join(",")}]}`
+      : lines.length > 0
+        ? lines.join("\r\n") + "\r\n"
+        : "";
   const headers: Record<string, string> = {
     ...baseHeaders,
-    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Type": layout === "sessions" ? "application/json" : "text/csv; charset=utf-8",
     "x-sessions": String(sessions),
     "x-rows": String(rows),
   };

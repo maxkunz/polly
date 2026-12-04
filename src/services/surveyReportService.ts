@@ -1,5 +1,11 @@
 import { apiFetch } from "@/services/pollyApi";
 import { CSV_BOM } from "@/utils/csv";
+import {
+	buildParticipationCsv,
+	orderParticipationColumns,
+	type ParticipationRecord
+} from "@/domain/report/participationCsv";
+import type { Survey } from "@/domain/survey/surveyTypes";
 
 export interface ReportRange {
 	surveyId: string;
@@ -65,15 +71,18 @@ export interface ExportProgress {
 	rows: number;
 }
 
-/**
- * Lädt die CSV in Teilstücken und setzt sie zu einem Blob zusammen (UTF-8 mit BOM für Excel).
- * Die Kopfzeile liefert der Server nur im ersten Teilstück.
- */
-export async function exportReportCsv(
+/** Ereignisbasiert (eine Zeile pro Antwort) oder teilnahmebasiert (eine Zeile pro Sitzung). */
+export type ReportType = "events" | "participation";
+
+type ExportOptions = ReportCallOptions & { version?: number | null; onProgress?: (progress: ExportProgress) => void };
+
+/** Ruft /survey-responses/export in Teilstücken ab (Cursor im Header) und reicht jede Antwort an onPart weiter. */
+async function fetchExportParts(
 	range: ReportRange,
-	options: ReportCallOptions & { version?: number | null; onProgress?: (progress: ExportProgress) => void } = {}
-): Promise<Blob> {
-	const parts: BlobPart[] = [CSV_BOM];
+	options: ExportOptions,
+	layout: "answers" | "sessions",
+	onPart: (response: Response) => Promise<void>
+): Promise<void> {
 	const progress: ExportProgress = { sessions: 0, rows: 0 };
 	let cursor: string | undefined;
 
@@ -81,17 +90,53 @@ export async function exportReportCsv(
 		const response = await apiFetch(
 			`/survey-responses/export?${buildQuery(range, {
 				version: options.version != null ? String(options.version) : undefined,
+				layout: layout === "sessions" ? layout : undefined,
 				cursor
 			})}`,
 			{ signal: options.signal }
 		);
-		// Header statt Body, damit der CSV-Text unverändert zusammengesetzt werden kann.
-		parts.push(await response.text());
+		await onPart(response);
 		progress.sessions += Number(response.headers.get("x-sessions") ?? 0);
 		progress.rows += Number(response.headers.get("x-rows") ?? 0);
 		cursor = response.headers.get("x-next-cursor") ?? undefined;
 		options.onProgress?.({ ...progress });
 	} while (cursor);
+}
 
+/**
+ * Lädt die CSV in Teilstücken und setzt sie zu einem Blob zusammen (UTF-8 mit BOM für Excel).
+ * Die Kopfzeile liefert der Server nur im ersten Teilstück.
+ */
+export async function exportReportCsv(range: ReportRange, options: ExportOptions = {}): Promise<Blob> {
+	const parts: BlobPart[] = [CSV_BOM];
+	// Zähler im Header statt im Body, damit der CSV-Text unverändert zusammengesetzt werden kann.
+	await fetchExportParts(range, options, "answers", async response => {
+		parts.push(await response.text());
+	});
 	return new Blob(parts, { type: "text/csv;charset=utf-8" });
+}
+
+/**
+ * Teilnahmebasierter Report: sammelt alle Sitzungen (Zellen vom Server bereits formatiert) und baut die CSV erst
+ * danach, weil die Fragespalten erst feststehen, wenn alle Sitzungen gelesen sind. Spaltenreihenfolge nach `survey`.
+ */
+export async function exportParticipationCsv(
+	range: ReportRange,
+	options: ExportOptions & { survey?: Survey | null } = {}
+): Promise<Blob> {
+	const records: ParticipationRecord[] = [];
+	await fetchExportParts(range, options, "sessions", async response => {
+		// Ein Backend ohne `layout=sessions` antwortet mit CSV: klar abbrechen statt mit einem JSON-Syntaxfehler.
+		if (!(response.headers.get("content-type") ?? "").includes("application/json")) {
+			throw new Error("Teilnahmebasierter Export: Backend liefert kein JSON (layout=sessions nicht unterstützt?)");
+		}
+		const part = await response.json();
+		if (!Array.isArray(part?.sessions)) {
+			throw new Error("Teilnahmebasierter Export: Teilabruf ohne Feld sessions");
+		}
+		// Schleife statt push(...): bei sehr vielen Datensätzen sprengt der Spread die Argumentgrenze.
+		for (const record of part.sessions as ParticipationRecord[]) records.push(record);
+	});
+	const columns = orderParticipationColumns(records, options.survey);
+	return new Blob([CSV_BOM, buildParticipationCsv(records, columns)], { type: "text/csv;charset=utf-8" });
 }

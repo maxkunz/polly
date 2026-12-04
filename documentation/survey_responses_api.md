@@ -404,6 +404,7 @@ Beide Endpunkte arbeiten in **Teilabrufen**: Eine Antwort enthält höchstens ca
 | `from` | ISO-8601 | **Ja** | Beginn des Zeitraums (inklusive), bezogen auf den **Session-Start** |
 | `to` | ISO-8601 | **Ja** | Ende des Zeitraums (inklusive), muss `>= from` sein |
 | `version` | `integer` | Nein | Nur Sessions dieser `surveyVersion` (nur `/export`, `/export/summary` ignoriert den Parameter) |
+| `layout` | `string` | Nein | Nur `/export`: `answers` (Standard, CSV mit einer Zeile pro Antwort) oder `sessions` (JSON mit einem Datensatz pro Sitzung, für den teilnahmebasierten Report). Andere Werte: `400` |
 | `cursor` | `string` | Nein | Fortsetzungs-Cursor aus dem vorherigen Teilabruf |
 
 Der Cursor ist an Mandant und Umfrage gebunden; ein fremder oder manipulierter Cursor führt zu `400`.
@@ -412,6 +413,21 @@ Der Cursor ist an Mandant und Umfrage gebunden; ein fremder oder manipulierter C
 - `Content-Type: text/csv; charset=utf-8`, Trennzeichen `;`, Zeilenende `\r\n`, Kopfzeile nur im ersten Teilabruf (ohne `cursor`).
 - Response-Header: `x-sessions` und `x-rows` (Zähler dieses Teilabrufs), `x-next-cursor` (nur vorhanden, wenn weitere Daten folgen).
 - Kein BOM vom Server: das Frontend ergänzt `\uFEFF` beim Zusammensetzen der Datei.
+
+#### `/export?layout=sessions` – Response (200 OK)
+`Content-Type: application/json`, gleiche Response-Header wie oben (`x-rows` = Anzahl Datensätze). Die Zellen sind bereits CSV-formatiert (Quoting, Formel-Schutz), die Spaltenköpfe der Fragen (`(type)name`) und die Datei bildet das Frontend nach dem letzten Teilabruf. `answers` ist nach dem technischen Fragenamen geschlüsselt, `types` enthält den Fragetyp nur für Antworten mit bekanntem Typ (gespeichertes `unknown` fehlt):
+```json
+{
+  "sessions": [
+    {
+      "cells": ["conv-1", "kunde_1234", "3", "2026-01-01T10:00:00.000Z", "completed", "flow"],
+      "answers": { "nps_ce9b05b7": "9", "warum_545345ab": "\"gut; danke\"" },
+      "types": { "nps_ce9b05b7": "nps", "warum_545345ab": "comment" }
+    }
+  ]
+}
+```
+`cells` folgt der Reihenfolge `responseId`, `Survey Name`, `Survey-Version`, `startedAt`, `status`, `Channel`.
 
 #### `/export/summary` – Response (200 OK)
 ```json

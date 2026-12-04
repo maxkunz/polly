@@ -622,6 +622,11 @@ def tests_survey_responses(suite: Suite, api: PollyApi, cfg: argparse.Namespace,
                lambda: api.genesys("GET", "/survey-responses/export", params={**window, "cursor": bad_cursor}), 400)
     suite.case("[12f] GET /survey-responses/export – kein Token (401)",
                lambda: api.public("GET", "/survey-responses/export", params=window), 401)
+    suite.case("[12g] GET /survey-responses/export?layout=sessions (teilnahmebasiert, JSON)",
+               lambda: api.genesys("GET", "/survey-responses/export", params={**window, "layout": "sessions"}),
+               200, text_contains('{"sessions":['))
+    suite.case("[12h] GET /survey-responses/export – unbekanntes layout (400)",
+               lambda: api.genesys("GET", "/survey-responses/export", params={**window, "layout": "pivot"}), 400)
 
 
 def tests_survey_responses_errors(suite: Suite, api: PollyApi, cfg: argparse.Namespace, conversation_id: str) -> None:

@@ -25,8 +25,13 @@ Vorher kann man den Report zeitlich filtern, indem man ein von - bis Datum einst
   Download läuft (dessen Fortschrittsanzeige liest `summary.versions`) oder der Browser-Tab im
   Hintergrund ist. Haben sich die Werte dabei tatsächlich geändert, pulsiert die Vorschau kurz
   (inhaltlicher Vergleich, nicht nur neu geladen).
+- **Report-Typ** (Auswahl neben dem Versionsfilter, Standard „Ereignisbasiert“):
+  - *Ereignisbasiert*: eine Zeile pro Antwort (Format [unten](#csv-format)).
+  - *Teilnahmebasiert*: eine Zeile pro Sitzung (Anruf bzw. Web-Teilnahme), die Fragen als Spalten am Ende
+    (Format [unten](#csv-format-teilnahmebasiert)).
 - Beim Download wird ein Fortschritt angezeigt; er kann abgebrochen werden.
-- Dateiname: `<Survey-Name>_<von>_<bis>[_v<version>].csv`.
+- Dateiname: `<Survey-Name>_ereignisbasiert_<surveyId>.csv` bzw. `<Survey-Name>_teilnahmebasiert_<surveyId>.csv`
+  (feste Kennungen, unabhängig von der Sprache der Oberfläche; Zeitraum und Version stehen nicht im Namen).
 
 ## Backend
 
@@ -76,6 +81,31 @@ Regeln:
 - **Formel-Schutz:** Textwerte, die mit `=`, `+`, `-`, `@`, Tab oder CR beginnen, bekommen ein `'` vorangestellt, damit
   Excel sie nicht als Formel ausführt. Zahlen sind nicht betroffen.
 - Reihenfolge: Sitzungen aufsteigend nach Start, innerhalb einer Sitzung aufsteigend nach `answeredAt`.
+
+### CSV Format (teilnahmebasiert)
+
+Abruf mit `layout=sessions`. Beispiel:
+
+```
+responseId;Survey Name;Survey-Version;startedAt;status;Channel;(yes_no)zufrieden_7a5beca3;(comment)warum_545345ab;(nps)nps_435345cd
+```
+
+| Spalte | Quelle |
+| :--- | :--- |
+| `responseId`, `Survey Name`, `Survey-Version`, `status`, `Channel` | wie im ereignisbasierten Format |
+| `startedAt` | Start der Sitzung (`startedAt`), ISO-8601 in UTC |
+| `(type)name` | eine Spalte je Frage: technischer Typ in Klammern, dahinter der technische Fragename; Wert wie `value` im ereignisbasierten Format. Eine Spalte je Fragename, auch wenn Antworten mit unterschiedlichem oder ohne Typ gespeichert wurden. Der Typ kommt aus der aktuellen Umfrage, sonst aus der ersten Antwort mit bekanntem Typ; ist keiner bekannt (fehlend oder gespeichert als `unknown`), steht nur der Name im Kopf. |
+
+Regeln:
+
+- Eine Zeile pro Sitzung, Sitzungen ohne Antworten erzeugen keine Zeile. Nicht beantwortete Fragen bleiben leer.
+- Es gibt nur Spalten für Fragen, die im Ergebnis mindestens einmal beantwortet wurden.
+- Spaltenreihenfolge: zuerst die Fragen der aktuellen Umfrage (Entwurf) in Editor-Reihenfolge, Folgefragen direkt hinter
+  ihrer Frage; danach Fragen, die es dort nicht mehr gibt (ältere Versionen), in der Reihenfolge ihres ersten Auftretens.
+- Trennzeichen, Quoting und Formel-Schutz wie oben (auch für die Spaltenköpfe), Sitzungen aufsteigend nach Start.
+- Weil die Fragespalten erst nach dem letzten Teilabruf feststehen, liefert der Server in diesem Modus JSON mit bereits
+  formatierten Zellen; das Frontend sammelt alle Teilabrufe und setzt die Datei daraus zusammen
+  (`src/domain/report/participationCsv.ts`).
 
 ### Grenzen und Fehlerfälle
 

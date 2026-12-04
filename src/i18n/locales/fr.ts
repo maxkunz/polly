@@ -430,6 +430,11 @@ export const fr: MessageSchema = {
 		},
 		hint: "La période se rapporte au début de la session d'enquête (première réponse).",
 		version: "Version de l'enquête",
+		type: "Type de rapport",
+		types: {
+			events: "Par événement (une ligne par réponse)",
+			participation: "Par participation (une ligne par participation)"
+		},
 		allVersions: "Toutes les versions",
 		versionOption: "v{version} ({sessions})",
 		summary: {

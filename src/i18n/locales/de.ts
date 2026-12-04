@@ -428,6 +428,11 @@ export const de = {
 		},
 		hint: "Der Zeitraum bezieht sich auf den Start der Umfrage-Sitzung (erste Antwort).",
 		version: "Survey-Version",
+		type: "Report-Typ",
+		types: {
+			events: "Ereignisbasiert (eine Zeile pro Antwort)",
+			participation: "Teilnahmebasiert (eine Zeile pro Teilnahme)"
+		},
 		allVersions: "Alle Versionen",
 		versionOption: "v{version} ({sessions})",
 		summary: {

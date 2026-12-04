@@ -38,6 +38,7 @@ const ENTRY_MODULES = [
 	"src/domain/webTheme/webTheme.ts",
 	"src/domain/permissions/roleCheck.ts",
 	"src/domain/features/featureFlags.ts",
+	"src/domain/report/participationCsv.ts",
 	"src/constants/surveyConstants.ts"
 ];
 

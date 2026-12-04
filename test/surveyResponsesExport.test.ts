@@ -4,7 +4,8 @@ import {
 	escapeCsvField,
 	formatValue,
 	neutralizeFormula,
-	sessionToCsvRows
+	sessionToCsvRows,
+	sessionToParticipationRecord
 } from "../amplify/functions/survey_responses_export/csv";
 import { addToSummary, buildTimeSlices, createSummary } from "../amplify/functions/shared/session_summary";
 
@@ -80,6 +81,38 @@ test("Channel: web aus der Sitzung, ohne Feld flow; fehlende Version ist 1", () 
 test("Session ohne Antworten ergibt keine Zeilen", () => {
 	assert.deepEqual(sessionToCsvRows({ responseId: "x", answers: {} }), []);
 	assert.deepEqual(sessionToCsvRows({ responseId: "x" }), []);
+});
+
+test("sessionToParticipationRecord: feste Zellen, Antworten je Fragename, Typ getrennt (unknown entfällt)", () => {
+	const record = sessionToParticipationRecord({
+		responseId: "conv-1",
+		surveyName: "kunde_1234",
+		surveyVersion: "2",
+		status: "completed",
+		startedAt: "2026-01-01T10:00:00.000Z",
+		answers: {
+			nps_a: { type: "nps", value: 9, answeredAt: "2026-01-01T10:00:01.000Z" },
+			comment_b: { type: "comment", value: "=SUM(A1); ok", answeredAt: "2026-01-01T10:00:02.000Z" },
+			ohne_typ: { value: true },
+			unbekannt: { type: "unknown", value: 3 }
+		}
+	});
+	assert.deepEqual(record, {
+		cells: ["conv-1", "kunde_1234", "2", "2026-01-01T10:00:00.000Z", "completed", "flow"],
+		answers: { nps_a: "9", comment_b: `"'=SUM(A1); ok"`, ohne_typ: "true", unbekannt: "3" },
+		types: { nps_a: "nps", comment_b: "comment" }
+	});
+});
+
+test("sessionToParticipationRecord: Kanal web, fehlende Version 1, ohne Antworten null", () => {
+	const record = sessionToParticipationRecord({
+		responseId: "r-web",
+		channel: "web",
+		answers: { q: { type: "yes_no", value: false } }
+	});
+	assert.deepEqual(record?.cells, ["r-web", "", "1", "", "", "web"]);
+	assert.equal(sessionToParticipationRecord({ responseId: "x", answers: {} }), null);
+	assert.equal(sessionToParticipationRecord({ responseId: "x" }), null);
 });
 
 test("addToSummary zählt Sessions, Status und Versionen", () => {

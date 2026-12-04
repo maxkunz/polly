@@ -7,9 +7,11 @@ import { CSV_SEPARATOR, escapeCsvField, formatCsvText, neutralizeFormula } from 
 import {
   DEFAULT_CHANNEL,
   sessionToAnswerRecords,
+  sessionVersion,
   type ExportAnswer,
   type ExportSession,
 } from "../shared/answer_records";
+import { knownQuestionType, type ParticipationRecord } from "../../../src/domain/report/participationCsv";
 
 // Escape und Formelschutz liegen in src/utils/csv.ts (auch für die CSV der Einladungslinks)
 export { CSV_SEPARATOR, escapeCsvField, neutralizeFormula };
@@ -53,4 +55,34 @@ export function sessionToCsvRows(session: ExportSession): string[] {
       formatCsvText(record.channel),
     ].join(CSV_SEPARATOR),
   );
+}
+
+/**
+ * Teilnahmebasiert: eine Sitzung ergibt einen Datensatz mit den festen Spalten und einer Antwort je Frage
+ * (Schlüssel: technischer Fragename, Typ getrennt in `types`, `unknown` entfällt). Ohne Antworten: `null`
+ * (wie beim ereignisbasierten Export keine Zeile). Den Spaltenkopf `(type)name` bildet das Frontend.
+ */
+export function sessionToParticipationRecord(session: ExportSession): ParticipationRecord | null {
+  const entries = Object.entries(session.answers ?? {});
+  if (entries.length === 0) return null;
+
+  const answers: Record<string, string> = {};
+  const types: Record<string, string> = {};
+  for (const [questionName, answer] of entries) {
+    answers[questionName] = formatValue(answer?.value);
+    const type = knownQuestionType(answer?.type);
+    if (type) types[questionName] = type;
+  }
+  return {
+    cells: [
+      formatCsvText(session.responseId),
+      formatCsvText(session.surveyName),
+      String(sessionVersion(session)),
+      formatCsvText(session.startedAt),
+      formatCsvText(session.status),
+      formatCsvText(session.channel || DEFAULT_CHANNEL),
+    ],
+    answers,
+    types,
+  };
 }

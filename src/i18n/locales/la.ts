@@ -431,6 +431,11 @@ export const la: MessageSchema = {
 		},
 		hint: "Tempus ad initium sessionis percontationis refertur (primum responsum).",
 		version: "Versio percontationis",
+		type: "Genus relationis",
+		types: {
+			events: "Per eventum (versus unus pro responso)",
+			participation: "Per participationem (versus unus pro participatione)"
+		},
 		allVersions: "Omnes versiones",
 		versionOption: "v{version} ({sessions})",
 		summary: {

@@ -430,6 +430,11 @@ export const en: MessageSchema = {
 		},
 		hint: "The date range refers to the start of the survey session (first answer).",
 		version: "Survey version",
+		type: "Report type",
+		types: {
+			events: "Event-based (one row per answer)",
+			participation: "Participation-based (one row per participation)"
+		},
 		allVersions: "All versions",
 		versionOption: "v{version} ({sessions})",
 		summary: {
