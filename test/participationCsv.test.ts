@@ -98,6 +98,18 @@ test("buildParticipationCsv: Kopfzeile, eine Zeile pro Sitzung, leere Zellen fü
 	);
 });
 
+test("buildParticipationCsv: Sitzung ohne Antworten ergibt eine Zeile mit leeren Fragespalten", () => {
+	const records = [record("r1", { n: "9" }), record("r2", {})];
+	const columns = orderParticipationColumns(records, null);
+	assert.deepEqual(columns.map(column => column.header), ["n"]);
+	assert.equal(
+		buildParticipationCsv(records, columns),
+		"responseId;Survey Name;Survey-Version;startedAt;status;Channel;n\r\n" +
+			"r1;umfrage;1;2026-01-01T10:00:00.000Z;completed;flow;9\r\n" +
+			"r2;umfrage;1;2026-01-01T10:00:00.000Z;completed;flow;\r\n"
+	);
+});
+
 test("buildParticipationCsv: Spaltenköpfe werden gequotet und gegen Formeln geschützt", () => {
 	const csv = buildParticipationCsv([], [
 		{ name: "a;b", header: "(comment)a;b" },

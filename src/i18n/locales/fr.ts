@@ -428,13 +428,15 @@ export const fr: MessageSchema = {
 			currentMonth: "Mois en cours",
 			lastMonth: "Mois dernier"
 		},
-		hint: "La période se rapporte au début de la session d'enquête (première réponse).",
+		hint: "La période se rapporte au début de la session d'enquête.",
 		version: "Version de l'enquête",
 		type: "Type de rapport",
 		types: {
 			events: "Par événement (une ligne par réponse)",
 			participation: "Par participation (une ligne par participation)"
 		},
+		includeEmpty: "Inclure les sessions sans réponse",
+		includeEmptyHint: "Inclut aussi les participations sans aucune réponse, p. ex. appel raccroché avant la première question ou envoi vide. Les champs de réponse restent vides.",
 		allVersions: "Toutes les versions",
 		versionOption: "v{version} ({sessions})",
 		summary: {
@@ -446,10 +448,10 @@ export const fr: MessageSchema = {
 			partial: "En cours",
 			timedOut: "Abandonnées",
 			tooltips: {
-				sessions: "Toutes les participations à l'enquête commencées pendant la période sélectionnée (au moins une réponse).",
+				sessions: "Toutes les participations à l'enquête commencées pendant la période sélectionnée.",
 				completed: "Participations au cours desquelles l'enquête a été menée jusqu'au bout.",
-				partial: "Participations en cours ou dont la dernière réponse date de moins de 30 minutes.",
-				timedOut: "Participations interrompues prématurément (p. ex. appel raccroché ou chat fermé) – 30 minutes sans nouvelle réponse."
+				partial: "Participations en cours ou dont la dernière activité date de moins de 30 minutes.",
+				timedOut: "Participations interrompues prématurément (p. ex. appel raccroché ou chat fermé) – 30 minutes sans nouvelle activité."
 			},
 			empty: "Aucune session pendant la période sélectionnée."
 		},
@@ -460,6 +462,8 @@ export const fr: MessageSchema = {
 		errors: {
 			invalidRange: "Veuillez choisir une période valide (la date de début ne doit pas être postérieure à la date de fin).",
 			missingToken: "Aucun jeton d'accès Genesys disponible. Veuillez vous reconnecter.",
+			participationNotSupported: "Le rapport par participation n’est pas pris en charge par le backend. Veuillez mettre à jour le backend.",
+			participationInvalidResponse: "Le rapport par participation a reçu une réponse invalide du backend.",
 			generic: "Erreur lors du chargement du rapport"
 		}
 	},

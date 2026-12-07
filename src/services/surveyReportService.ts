@@ -74,7 +74,12 @@ export interface ExportProgress {
 /** Ereignisbasiert (eine Zeile pro Antwort) oder teilnahmebasiert (eine Zeile pro Sitzung). */
 export type ReportType = "events" | "participation";
 
-type ExportOptions = ReportCallOptions & { version?: number | null; onProgress?: (progress: ExportProgress) => void };
+type ExportOptions = ReportCallOptions & {
+	version?: number | null;
+	/** Sitzungen ohne Antworten mitnehmen (eine Zeile mit leeren Antwortfeldern), Standard: weglassen. */
+	includeEmpty?: boolean;
+	onProgress?: (progress: ExportProgress) => void;
+};
 
 /** Ruft /survey-responses/export in Teilstücken ab (Cursor im Header) und reicht jede Antwort an onPart weiter. */
 async function fetchExportParts(
@@ -91,6 +96,7 @@ async function fetchExportParts(
 			`/survey-responses/export?${buildQuery(range, {
 				version: options.version != null ? String(options.version) : undefined,
 				layout: layout === "sessions" ? layout : undefined,
+				includeEmpty: options.includeEmpty ? "true" : undefined,
 				cursor
 			})}`,
 			{ signal: options.signal }
@@ -116,6 +122,14 @@ export async function exportReportCsv(range: ReportRange, options: ExportOptions
 	return new Blob(parts, { type: "text/csv;charset=utf-8" });
 }
 
+/** Fehler des Exports mit i18n-Schlüssel unter `report.errors` (Übersetzung in der View). */
+export class ReportExportError extends Error {
+	constructor(readonly code: "participationNotSupported" | "participationInvalidResponse") {
+		super(code);
+		this.name = "ReportExportError";
+	}
+}
+
 /**
  * Teilnahmebasierter Report: sammelt alle Sitzungen (Zellen vom Server bereits formatiert) und baut die CSV erst
  * danach, weil die Fragespalten erst feststehen, wenn alle Sitzungen gelesen sind. Spaltenreihenfolge nach `survey`.
@@ -128,11 +142,11 @@ export async function exportParticipationCsv(
 	await fetchExportParts(range, options, "sessions", async response => {
 		// Ein Backend ohne `layout=sessions` antwortet mit CSV: klar abbrechen statt mit einem JSON-Syntaxfehler.
 		if (!(response.headers.get("content-type") ?? "").includes("application/json")) {
-			throw new Error("Teilnahmebasierter Export: Backend liefert kein JSON (layout=sessions nicht unterstützt?)");
+			throw new ReportExportError("participationNotSupported");
 		}
 		const part = await response.json();
 		if (!Array.isArray(part?.sessions)) {
-			throw new Error("Teilnahmebasierter Export: Teilabruf ohne Feld sessions");
+			throw new ReportExportError("participationInvalidResponse");
 		}
 		// Schleife statt push(...): bei sehr vielen Datensätzen sprengt der Spread die Argumentgrenze.
 		for (const record of part.sessions as ParticipationRecord[]) records.push(record);

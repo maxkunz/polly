@@ -34,7 +34,7 @@ function jsonResponse(statusCode: number, body: unknown): AnyResult {
 /** `answers`: CSV mit einer Zeile pro Antwort (ereignisbasiert), `sessions`: JSON mit einem Datensatz pro Sitzung (teilnahmebasiert). */
 type ExportLayout = "answers" | "sessions";
 
-type ParseResult = { params: SessionQueryParams; layout: ExportLayout } | { error: AnyResult };
+type ParseResult = { params: SessionQueryParams; layout: ExportLayout; includeEmpty: boolean } | { error: AnyResult };
 
 function toIso(raw: unknown): string | null {
   const text = String(raw ?? "").trim();
@@ -73,6 +73,8 @@ function parseParams(event: AnyApiGwEvent, tenantId: string): ParseResult {
     return { error: jsonResponse(400, { message: "layout must be answers or sessions" }) };
   }
   const layout: ExportLayout = rawLayout;
+  // Sitzungen ohne Antworten (z. B. vor der ersten Frage aufgelegt) nur auf Wunsch, Standard wie bisher: weglassen
+  const includeEmpty = String(query.includeEmpty ?? "").trim() === "true";
 
   let exclusiveStartKey: Record<string, any> | undefined;
   if (query.cursor) {
@@ -93,7 +95,7 @@ function parseParams(event: AnyApiGwEvent, tenantId: string): ParseResult {
     }
   }
 
-  return { params: { surveyId, fromIso, toIso: toIsoValue, version, exclusiveStartKey }, layout };
+  return { params: { surveyId, fromIso, toIso: toIsoValue, version, exclusiveStartKey }, layout, includeEmpty };
 }
 
 function encodeCursor(key: Record<string, any>): string {
@@ -110,7 +112,7 @@ function resumeCursor(lastKey: Record<string, any> | undefined, params: SessionQ
 }
 
 /**
- * GET /survey-responses/export?surveyId&from&to[&version][&layout][&cursor]
+ * GET /survey-responses/export?surveyId&from&to[&version][&layout][&includeEmpty][&cursor]
  * Liefert ein Teilstück der CSV; bei vorhandenem Header x-next-cursor muss der Aufrufer fortsetzen.
  * Die Kopfzeile steht nur im ersten Teilstück (ohne cursor).
  * Mit layout=sessions stattdessen JSON `{ sessions: ParticipationRecord[] }` (Zellen bereits CSV-formatiert):
@@ -123,7 +125,7 @@ async function exportCsv(
 ): Promise<AnyResult> {
   const parsed = parseParams(event, tenantId);
   if ("error" in parsed) return parsed.error;
-  const { params, layout } = parsed;
+  const { params, layout, includeEmpty } = parsed;
 
   const lines: string[] = [];
   // layout=sessions: Datensätze bereits serialisiert, damit jeder nur einmal durch JSON.stringify geht.
@@ -142,7 +144,7 @@ async function exportCsv(
       break;
     }
     if (layout === "sessions") {
-      const record = sessionToParticipationRecord(session);
+      const record = sessionToParticipationRecord(session, { includeEmpty });
       if (record) {
         const json = JSON.stringify(record);
         records.push(json);
@@ -150,7 +152,7 @@ async function exportCsv(
         rows += 1;
       }
     } else {
-      const sessionRows = sessionToCsvRows(session);
+      const sessionRows = sessionToCsvRows(session, { includeEmpty });
       for (const row of sessionRows) {
         lines.push(row);
         bytes += Buffer.byteLength(row) + 2;

@@ -961,6 +961,60 @@ botFlow:
               outputs:
                 "yes":
                   actions:
+                    - callData:
+                        name: submit unanswered mandatory question
+                        trackingId: 111
+                        timeout:
+                          lit:
+                            seconds: 10
+                        category:
+                          {{INTEGRATION_NAME}}:
+                            dataAction:
+                              {{DATA_ACTION_NAME}}:
+                                inputs:
+                                  conversationId:
+                                    exp: Session.ConversationId
+                                  surveyId:
+                                    exp: Flow.survey_id
+                                  surveyName:
+                                    exp: Flow.survey_name
+                                  surveyVersion:
+                                    exp: ToInt(Flow.survey_version)
+                                  questionName:
+                                    exp: Flow.question_name
+                                  questionType:
+                                    exp: Flow.question_type
+                                  value:
+                                    exp: "\"not answered\""
+                                  isCompleted:
+                                    lit: false
+                                failureOutputs:
+                                  errorCode:
+                                    noValue: true
+                                  status:
+                                    noValue: true
+                                  correlationId:
+                                    noValue: true
+                                  entityId:
+                                    noValue: true
+                                  entityName:
+                                    noValue: true
+                                  userMessage:
+                                    noValue: true
+                                  userParamsMessage:
+                                    noValue: true
+                                  userParams.key:
+                                    noValue: true
+                                  userParams.value:
+                                    noValue: true
+                                  details.errorCode:
+                                    noValue: true
+                                  details.fieldName:
+                                    noValue: true
+                                  details.entityId:
+                                    noValue: true
+                                  details.entityName:
+                                    noValue: true
                     - callTask:
                         name: Call Task
                         trackingId: 60
@@ -1303,6 +1357,60 @@ botFlow:
                         name: call error task
                         trackingId: 72
                         targetTaskRef: "/botFlow/tasks/task[error_and_exit_19]"
+          - callData:
+              name: submit survey start
+              trackingId: 110
+              timeout:
+                lit:
+                  seconds: 2
+              category:
+                {{INTEGRATION_NAME}}:
+                  dataAction:
+                    {{DATA_ACTION_NAME}}:
+                      inputs:
+                        conversationId:
+                          exp: Session.ConversationId
+                        surveyId:
+                          exp: Flow.survey_id
+                        surveyName:
+                          exp: Flow.survey_name
+                        surveyVersion:
+                          exp: ToInt(Flow.survey_version)
+                        questionName:
+                          exp: "\"\""
+                        questionType:
+                          exp: "\"\""
+                        value:
+                          exp: "\"\""
+                        isCompleted:
+                          lit: false
+                      failureOutputs:
+                        errorCode:
+                          noValue: true
+                        status:
+                          noValue: true
+                        correlationId:
+                          noValue: true
+                        entityId:
+                          noValue: true
+                        entityName:
+                          noValue: true
+                        userMessage:
+                          noValue: true
+                        userParamsMessage:
+                          noValue: true
+                        userParams.key:
+                          noValue: true
+                        userParams.value:
+                          noValue: true
+                        details.errorCode:
+                          noValue: true
+                        details.fieldName:
+                          noValue: true
+                        details.entityId:
+                          noValue: true
+                        details.entityName:
+                          noValue: true
           - communicate:
               name: welcome
               trackingId: 73

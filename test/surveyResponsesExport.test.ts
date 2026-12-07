@@ -83,6 +83,32 @@ test("Session ohne Antworten ergibt keine Zeilen", () => {
 	assert.deepEqual(sessionToCsvRows({ responseId: "x" }), []);
 });
 
+test("Session ohne Antworten mit includeEmpty: eine Zeile, Fragefelder leer, answeredAt = Start, übrige Zellen geschützt", () => {
+	assert.deepEqual(
+		sessionToCsvRows(
+			{ responseId: "conv-1", surveyName: "=kunde", surveyVersion: "2", status: "timed_out", answers: {} },
+			{ includeEmpty: true }
+		),
+		["conv-1;'=kunde;2;;;;;timed_out;flow"]
+	);
+	assert.deepEqual(sessionToCsvRows({ responseId: "r-web", channel: "web", status: "completed" }, { includeEmpty: true }), [
+		"r-web;;1;;;;;completed;web"
+	]);
+	assert.deepEqual(
+		sessionToCsvRows(
+			{ responseId: "conv-2", status: "timed_out", startedAt: "2026-01-01T09:59:58.000Z", answers: {} },
+			{ includeEmpty: true }
+		),
+		["conv-2;;1;;;2026-01-01T09:59:58.000Z;;timed_out;flow"]
+	);
+	// Mit Antworten ändert der Schalter nichts
+	const answers = { q: { type: "yes_no", value: true, answeredAt: "2026-01-01T10:00:00.000Z" } };
+	assert.deepEqual(
+		sessionToCsvRows({ responseId: "r", status: "partial", answers }, { includeEmpty: true }),
+		sessionToCsvRows({ responseId: "r", status: "partial", answers })
+	);
+});
+
 test("sessionToParticipationRecord: feste Zellen, Antworten je Fragename, Typ getrennt (unknown entfällt)", () => {
 	const record = sessionToParticipationRecord({
 		responseId: "conv-1",
@@ -113,6 +139,17 @@ test("sessionToParticipationRecord: Kanal web, fehlende Version 1, ohne Antworte
 	assert.deepEqual(record?.cells, ["r-web", "", "1", "", "", "web"]);
 	assert.equal(sessionToParticipationRecord({ responseId: "x", answers: {} }), null);
 	assert.equal(sessionToParticipationRecord({ responseId: "x" }), null);
+});
+
+test("sessionToParticipationRecord mit includeEmpty: Datensatz ohne Antworten statt null", () => {
+	const expected = {
+		cells: ["conv-1", "kunde_1234", "1", "2026-01-01T10:00:00.000Z", "timed_out", "flow"],
+		answers: {},
+		types: {}
+	};
+	const session = { responseId: "conv-1", surveyName: "kunde_1234", status: "timed_out", startedAt: "2026-01-01T10:00:00.000Z" };
+	assert.deepEqual(sessionToParticipationRecord({ ...session, answers: {} }, { includeEmpty: true }), expected);
+	assert.deepEqual(sessionToParticipationRecord(session, { includeEmpty: true }), expected);
 });
 
 test("addToSummary zählt Sessions, Status und Versionen", () => {

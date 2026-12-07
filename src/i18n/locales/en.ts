@@ -428,13 +428,15 @@ export const en: MessageSchema = {
 			currentMonth: "Current month",
 			lastMonth: "Last month"
 		},
-		hint: "The date range refers to the start of the survey session (first answer).",
+		hint: "The date range refers to the start of the survey session.",
 		version: "Survey version",
 		type: "Report type",
 		types: {
 			events: "Event-based (one row per answer)",
 			participation: "Participation-based (one row per participation)"
 		},
+		includeEmpty: "Include sessions without answers",
+		includeEmptyHint: "Also includes participations without a single answer, e.g. hung up before the first question or submitted empty. The answer fields stay empty.",
 		allVersions: "All versions",
 		versionOption: "v{version} ({sessions})",
 		summary: {
@@ -446,10 +448,10 @@ export const en: MessageSchema = {
 			partial: "In progress",
 			timedOut: "Abandoned",
 			tooltips: {
-				sessions: "All survey participations started in the selected date range (at least one answer).",
+				sessions: "All survey participations started in the selected date range.",
 				completed: "Participations in which the survey was completed to the end.",
-				partial: "Participations that are currently running or whose last answer was less than 30 minutes ago.",
-				timedOut: "Participations that were left early (e.g. hung up or chat closed) – 30 minutes without a further answer."
+				partial: "Participations that are currently running or whose last activity was less than 30 minutes ago.",
+				timedOut: "Participations that were left early (e.g. hung up or chat closed) – 30 minutes without further activity."
 			},
 			empty: "There are no sessions in the selected date range."
 		},
@@ -460,6 +462,8 @@ export const en: MessageSchema = {
 		errors: {
 			invalidRange: "Please choose a valid date range (From must not be after To).",
 			missingToken: "No Genesys access token available. Please sign in again.",
+			participationNotSupported: "The participation-based report is not supported by the backend. Please update the backend.",
+			participationInvalidResponse: "The participation-based report received an invalid response from the backend.",
 			generic: "Error while loading the report"
 		}
 	},

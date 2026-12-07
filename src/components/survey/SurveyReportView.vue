@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
+import Checkbox from "primevue/checkbox";
 import DatePicker from "primevue/datepicker";
 import Message from "primevue/message";
 import ProgressBar from "primevue/progressbar";
@@ -13,6 +14,7 @@ import {
 	exportParticipationCsv,
 	exportReportCsv,
 	loadReportSummary,
+	ReportExportError,
 	type ExportProgress,
 	type ReportSummary,
 	type ReportType
@@ -55,6 +57,8 @@ const fromDate = ref<Date | null>(startOfDay(daysAgo(DEFAULT_RANGE_DAYS - 1)));
 const toDate = ref<Date | null>(endOfDay(new Date()));
 const selectedVersion = ref<number | null>(null);
 const reportType = ref<ReportType>("events");
+/** Sitzungen ohne Antworten in den Report aufnehmen (beide Report-Typen), Standard aus. */
+const includeEmpty = ref(false);
 
 const reportTypeOptions = computed(() => [
 	{ label: t("report.types.events"), value: "events" as ReportType },
@@ -177,6 +181,7 @@ const canDownload = computed(
 
 function toErrorMessage(error: unknown): string {
 	if (error instanceof MissingTokenError) return t("report.errors.missingToken");
+	if (error instanceof ReportExportError) return t(`report.errors.${error.code}`);
 	if (error instanceof Error && error.message) return `${t("report.errors.generic")}: ${error.message}`;
 	return t("report.errors.generic");
 }
@@ -299,6 +304,7 @@ async function handleDownload(): Promise<void> {
 		const options = {
 			signal: controller.signal,
 			version: selectedVersion.value,
+			includeEmpty: includeEmpty.value,
 			onProgress: (progress: ExportProgress) => {
 				downloadProgress.value = progress;
 			}
@@ -413,6 +419,19 @@ onBeforeUnmount(() => {
 						optionValue="value"
 						:disabled="isDownloading"
 					/>
+				</div>
+				<div class="flex flex-col gap-1 w-72 max-w-full">
+					<div class="flex items-center gap-2">
+						<Checkbox
+							v-model="includeEmpty"
+							inputId="report-include-empty"
+							binary
+							:disabled="isDownloading"
+							aria-describedby="report-include-empty-hint"
+						/>
+						<label for="report-include-empty" class="text-sm text-[var(--p-text-color)]">{{ t("report.includeEmpty") }}</label>
+					</div>
+					<small id="report-include-empty-hint" class="text-xs text-[var(--p-surface-600)]">{{ t("report.includeEmptyHint") }}</small>
 				</div>
 			</div>
 

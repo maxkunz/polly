@@ -429,13 +429,15 @@ export const tlh: MessageSchema = {
 			currentMonth: "jar DaH",
 			lastMonth: "jar Qav"
 		},
-		hint: "yu'ghItlh qep tagh (jang wa'DIch) poH 'oH.",
+		hint: "yu'ghItlh qep tagh poH 'oH.",
 		version: "yu'ghItlh mI'",
 		type: "ja' Segh",
 		types: {
 			events: "wanI' (wa' tlhegh jang)",
 			participation: "ghoS (wa' tlhegh ghoS)"
 		},
+		includeEmpty: "qepmey jangbe'bogh yIchel",
+		includeEmptyHint: "qepmey jang pagh ghajbogh je, ghogh HablI' ngaQmoHpu' pagh chIm ngeHpu'. jang Daqmey chIm.",
 		allVersions: "mI'mey Hoch",
 		versionOption: "v{version} ({sessions} qep)",
 		summary: {
@@ -447,10 +449,10 @@ export const tlh: MessageSchema = {
 			partial: "taHtaH",
 			timedOut: "mevpu'",
 			tooltips: {
-				sessions: "poH wIvlu'bogh Daq yu'ghItlh qepmey taghlu'pu'bogh Hoch (jang wa' rav).",
+				sessions: "poH wIvlu'bogh Daq yu'ghItlh qepmey taghlu'pu'bogh Hoch.",
 				completed: "qepmey yu'ghItlh rInpu'bogh.",
-				partial: "qepmey taHtaHbogh pagh jang Qav wejmaH tup puS ghajbogh.",
-				timedOut: "qepmey mejpu'bogh (ghogh HablI' ngaQmoHpu' pagh QIn SoQmoHpu') – wejmaH tup jangbe'lu'."
+				partial: "qepmey taHtaHbogh pagh Qu' Qav wejmaH tup puS ghajbogh.",
+				timedOut: "qepmey mejpu'bogh (ghogh HablI' ngaQmoHpu' pagh QIn SoQmoHpu') – wejmaH tup Qu'be'lu'."
 			},
 			empty: "poH wIvlu'bogh Daq qepmey tu'lu'be'."
 		},
@@ -461,6 +463,8 @@ export const tlh: MessageSchema = {
 		errors: {
 			invalidRange: "poH lugh yIwIv (vo' paw' tlha'laHbe').",
 			missingToken: "Genesys 'elmeH ngoq tu'lu'be'. yI'elqa'.",
+			participationNotSupported: "backend'e' ja' ghom lo'laHbe'. backend yIchu'qa'.",
+			participationInvalidResponse: "backend jang lugh'be' ja' ghom Hev.",
 			generic: "ja' lI'lu'DI' Qagh"
 		}
 	},

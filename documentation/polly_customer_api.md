@@ -166,7 +166,7 @@ curl "[API_URL]/data?surveyId=123e4567-e89b-12d3-a456-426614174000&from=2026-10-
 | `value` | Antwort mit ihrem Typ: Zahl (`rating`, `nps`), Boolean (`yes_no`) oder Text (`choice`, `comment`). Ohne Formelschutz wie im CSV. |
 | `status` | Status der Sitzung, z. B. `partial`, `completed`, `timed_out`. |
 | `channel` | `flow` (Telefon/Architect) oder `web`. |
-| `sessionStartedAt` | Start der Sitzung (ISO 8601, UTC). |
+| `sessionStartedAt` | Start der Sitzung (ISO 8601, UTC). Telefon: Beginn der Umfrage vor der Begrüßung (bei älteren Sitzungen die erste Antwort), Web: Zeitpunkt des Absendens. |
 
 Die Datensätze sind nach `sessionStartedAt`, `responseId`, `answeredAt` und `questionId` sortiert. Eine `page` hinter der letzten Seite liefert `200` mit leerem `data`.
 

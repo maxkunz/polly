@@ -25,10 +25,12 @@ Das System nutzt zwei DynamoDB-Tabellen:
 Der Web-Kanal schreibt in dieselben beiden Tabellen und hat zusätzlich die Tabelle `InvitationTokens` für benutzte Einmal-Einladungen, siehe [polly_web.md](polly_web.md).
 
 ### 1.2 Session-Lifecycle & Status
-Ein Anrufer kann eine Umfrage jederzeit abbrechen (Auflegen). Daher wird jede Antwort inkrementell per Upsert gespeichert:
+Ein Anrufer kann eine Umfrage jederzeit abbrechen (Auflegen). Daher meldet der Flow den Start der Umfrage und speichert danach jede Antwort inkrementell per Upsert:
 
 ```
-[Erste Antwort] ───────► Status: partial
+[Start der Umfrage] ───► Status: partial (answers {})
+(vor der Begrüßung)         │
+[Antworten] ───────────► answers wächst, Status bleibt partial
                             │
        ┌────────────────────┴────────────────────┐
        ▼                                         ▼
@@ -43,6 +45,12 @@ Status: completed                       Status: timed_out
 - **`partial`**: Die Session ist aktiv oder wurde vorzeitig abgebrochen.
 - **`completed`**: Der Flow hat die Umfrage regulär mit `isCompleted: true` beendet.
 - **`timed_out`**: Die Session verblieb länger als 30 Minuten im Zustand `partial` und wurde durch die periodische Cleanup-Lambda (alle 15 Minuten) als abgebrochen markiert.
+
+**Verhalten des Bot-Flows** (`src/templates/genesys/botFlowStructure.yaml`):
+- **Start:** Nach dem Lesen der Umfrage und vor der Begrüßung ruft der Flow die Data Action einmal ohne Frage auf (`questionName`, `questionType`, `value` als `""`, `isCompleted: false`, Timeout 2 s, Fehler und Zeitüberschreitung werden ignoriert, damit der Anrufer die Begrüßung nicht verzögert hört). So gibt es auch für Anrufer, die vor der ersten Antwort auflegen, eine Sitzung (ohne Antworten, später `timed_out`).
+- **Optionale Frage ohne Antwort** (keine Eingabe bzw. nichts erkannt nach allen Wiederholungen): `value: "not answered"`, der Flow fährt mit der Standard-Folgefrage fort.
+- **Pflichtfrage ohne Antwort:** Der Flow sendet `value: "not answered"` (`isCompleted: false`) und beendet die Umfrage mit dem Abschiedstext. Die Sitzung bleibt `partial` und wird `timed_out`, gilt also nicht als abgeschlossen.
+- Legt der Anrufer auf, endet der Bot-Flow sofort; es wird nichts mehr gesendet.
 
 > **Hinweis:** Trifft nach einem `timed_out` noch eine weitere Antwort (`questionName` + `value`, ohne `isCompleted: true`) für dieselbe `conversationId` ein, wird diese trotzdem in `answers` gespeichert; der Status bleibt aber auf `timed_out` stehen (kein automatischer Rücksprung zu `partial`). Ein späterer Aufruf mit `isCompleted: true` setzt den Status dagegen immer auf `completed`, auch wenn die Session zuvor bereits `timed_out` war.
 
@@ -117,7 +125,7 @@ interface SubmitSurveyAnswerBody {
 
 > **Hinweis:** `surveyName` und `surveyVersion` werden bei **jedem** Aufruf neu geschrieben, nicht nur beim ersten. Wird `surveyName` bei einem späteren Aufruf für dieselbe `conversationId` weggelassen, wird der zuvor gespeicherte Name mit `""` überschrieben; wird `surveyVersion` weggelassen, fällt sie auf den Standardwert `1` zurück und überschreibt damit einen zuvor gespeicherten anderen Wert. Es empfiehlt sich daher, beide Felder bei jedem Aufruf innerhalb derselben Session konsistent mitzuschicken.
 
-> **Hinweis:** Mindestens `questionName` (mit `value`) **oder** `isCompleted: true` muss übergeben werden.
+> **Hinweis:** Ohne `questionName` (fehlend, `""` oder nur Leerzeichen), ohne `value` (fehlend, `null` oder `""`) und ohne `isCompleted: true` ist der Aufruf der **Start der Umfrage**: Die Session wird angelegt (`status: partial`, `answers: {}`, `startedAt`), bei einer bestehenden ändern sich nur `updatedAt`, `surveyId`, `surveyName` und `surveyVersion`. `startedAt` und der Indexschlüssel `surveyStartedAt` bleiben dagegen erhalten: Startet in derselben Conversation eine zweite Umfrage, trägt die Session danach deren `surveyId`, bleibt im Export aber der ersten Umfrage zugeordnet. Ein `value` ohne `questionName` wird mit `400` abgelehnt, damit eine Antwort nicht stillschweigend verloren geht. `questionName` wird unverändert gespeichert (nicht getrimmt). Aggregate werden nur mit `questionName` und `value` fortgeschrieben.
 
 #### Beispiel 1: Antwort auf Einzelfrage während des Telefonats
 ```http
@@ -150,6 +158,23 @@ Content-Type: application/json
   "questionType": "comment",
   "value": "Sehr schnelle und kompetente Hilfe am Telefon.",
   "isCompleted": true
+}
+```
+
+#### Beispiel 3: Start der Umfrage (vor der Begrüßung)
+```http
+POST /survey-responses HTTP/1.1
+Content-Type: application/json
+
+{
+  "conversationId": "4f9d2a60-9d21-4f4c-bf6b-734ebda99d91",
+  "surveyId": "1718e427-0661-4716-95f5-4b1e4bc0233a",
+  "surveyName": "kundenzufriedenheit_2026",
+  "surveyVersion": 2,
+  "questionName": "",
+  "questionType": "",
+  "value": "",
+  "isCompleted": false
 }
 ```
 
@@ -206,7 +231,7 @@ Ein Fehler wird pro Instanz nur einmal je Cache-Dauer geloggt.
 |---|---|---|
 | `400` | `{ "message": "Invalid JSON body" }` | Body ist kein JSON. |
 | `400` | `{ "message": "conversationId and surveyId are required" }` | Pflichtfeld fehlt. |
-| `400` | `{ "message": "questionName or isCompleted: true is required" }` | Weder Antwort noch Abschluss. |
+| `400` | `{ "message": "questionName is required when value is set" }` | `value` gesetzt, aber `questionName` fehlt oder ist leer. |
 | `400` | `{ "message": "surveyId must be a UUID" }` | `surveyId` ist keine UUID. |
 | `401` | `{ "message": "…" }` | Token fehlt oder ist ungültig, Mandant unbekannt oder nicht freigegeben. |
 | `404` | `{ "message": "Survey not found", "code": "survey_not_found" }` | Umfrage existiert nicht in der Data Table des Mandanten. |
@@ -405,13 +430,14 @@ Beide Endpunkte arbeiten in **Teilabrufen**: Eine Antwort enthält höchstens ca
 | `to` | ISO-8601 | **Ja** | Ende des Zeitraums (inklusive), muss `>= from` sein |
 | `version` | `integer` | Nein | Nur Sessions dieser `surveyVersion` (nur `/export`, `/export/summary` ignoriert den Parameter) |
 | `layout` | `string` | Nein | Nur `/export`: `answers` (Standard, CSV mit einer Zeile pro Antwort) oder `sessions` (JSON mit einem Datensatz pro Sitzung, für den teilnahmebasierten Report). Andere Werte: `400` |
+| `includeEmpty` | `boolean` | Nein | Nur `/export`: `true` nimmt Sessions ohne Antworten auf (z. B. vor der ersten Frage aufgelegt oder im Web leer abgeschickt). `layout=answers`: eine Zeile mit leerem `QuestionId`, `Type`, `value`, in `answeredAt` steht der Start der Session; `layout=sessions`: ein Datensatz mit `answers: {}`. Standard: solche Sessions entfallen (andere Werte als `true` gelten als aus) |
 | `cursor` | `string` | Nein | Fortsetzungs-Cursor aus dem vorherigen Teilabruf |
 
 Der Cursor ist an Mandant und Umfrage gebunden; ein fremder oder manipulierter Cursor führt zu `400`.
 
 #### `/export` – Response (200 OK)
 - `Content-Type: text/csv; charset=utf-8`, Trennzeichen `;`, Zeilenende `\r\n`, Kopfzeile nur im ersten Teilabruf (ohne `cursor`).
-- Response-Header: `x-sessions` und `x-rows` (Zähler dieses Teilabrufs), `x-next-cursor` (nur vorhanden, wenn weitere Daten folgen).
+- Response-Header: `x-sessions` und `x-rows` (Zähler dieses Teilabrufs), `x-next-cursor` (nur vorhanden, wenn weitere Daten folgen). `x-sessions` zählt alle gelesenen Sessions, auch solche ohne Antworten, die ohne `includeEmpty` keine Zeile ergeben.
 - Kein BOM vom Server: das Frontend ergänzt `\uFEFF` beim Zusammensetzen der Datei.
 
 #### `/export?layout=sessions` – Response (200 OK)
@@ -484,7 +510,7 @@ Alle Fehler werden als einheitliches JSON-Objekt mit dem Feld `message` zurückg
 
 | HTTP Status | Ursache / Bedeutung |
 | :--- | :--- |
-| **`400 Bad Request`** | Fehlende Pflichtfelder (`conversationId`, `surveyId`), ungültiges JSON, weder `questionName` noch `isCompleted: true` übergeben, ungültiger `cursor` bei `/survey-responses/raw` bzw. ungültige oder fehlende `from`/`to`/`cursor` bei den Export-Endpunkten. |
+| **`400 Bad Request`** | Fehlende Pflichtfelder (`conversationId`, `surveyId`), ungültiges JSON, `value` ohne `questionName`, ungültiger `cursor` bei `/survey-responses/raw` bzw. ungültige oder fehlende `from`/`to`/`cursor` bei den Export-Endpunkten. |
 | **`401 Unauthorized`** | Fehlendes oder ungültiges Token (Genesys oder Cognito) bzw. Mandant nicht freigeschaltet. |
 | **`409 Conflict`** | Nur `DELETE /survey-responses`: Die Umfrage existiert noch, die Ergebnisse werden nicht gelöscht. |
 | **`502 Bad Gateway`** | Nur `DELETE /survey-responses`: Die Nichtexistenz der Umfrage konnte nicht zweifelsfrei geprüft werden. |
@@ -533,6 +559,7 @@ Optionale Felder werden nur ins Request-JSON übernommen, wenn sie im Flow geset
 - **Ablauf:**
   1. Sucht per GSI `byStatus` alle Einträge mit `status = 'partial'` und `updatedAt` älter als der Timeout (Query direkt mit Cutoff-Zeitstempel, in Seiten à max. 100 Einträgen).
   2. Aktualisiert pro gefundenem Eintrag den Status auf `timed_out` und setzt `timedOutAt = now` (nur, falls der Eintrag zwischenzeitlich nicht bereits verändert wurde).
-  3. Pro Lauf werden maximal ca. 500 Einträge geprüft; verbleibende Einträge werden beim nächsten Lauf (15 Minuten später) weiterverarbeitet.
+  3. Sessions ohne Antworten (nur Start der Umfrage gemeldet) werden genauso behandelt.
+  4. Pro Lauf werden maximal ca. 500 Einträge geprüft; verbleibende Einträge werden beim nächsten Lauf (15 Minuten später) weiterverarbeitet.
 - Der Timeout ist über die Umgebungsvariable `TIMEOUT_MINUTES` konfigurierbar und steht aktuell auf **30 Minuten**.
 - Dadurch fließen abgebrochene Sessions nicht dauerhaft als aktive Sessions durchs System und können im Reporting separat gefiltert werden.

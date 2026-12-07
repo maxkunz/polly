@@ -40,9 +40,35 @@ export function formatValue(value: unknown): string {
   return escapeCsvField(neutralizeFormula(String(value)));
 }
 
-/** Eine Session ergibt eine CSV-Zeile pro Antwort, aufsteigend nach answeredAt. Ohne Antworten: keine Zeilen. */
-export function sessionToCsvRows(session: ExportSession): string[] {
-  return sessionToAnswerRecords(session).map((record) =>
+/** Schalter des Exports: `includeEmpty` nimmt Sitzungen ohne Antworten mit auf (Standard: weglassen). */
+export interface ExportOptions {
+  includeEmpty?: boolean;
+}
+
+/**
+ * Eine Session ergibt eine CSV-Zeile pro Antwort, aufsteigend nach answeredAt. Ohne Antworten: keine Zeilen,
+ * mit `includeEmpty` eine Zeile, in der QuestionId, Type und value leer bleiben; answeredAt trägt dann den
+ * Start der Sitzung, damit sich die Zeile zeitlich zuordnen lässt.
+ */
+export function sessionToCsvRows(session: ExportSession, options: ExportOptions = {}): string[] {
+  const records = sessionToAnswerRecords(session);
+  if (records.length === 0) {
+    if (!options.includeEmpty) return [];
+    return [
+      [
+        formatCsvText(session.responseId),
+        formatCsvText(session.surveyName),
+        String(sessionVersion(session)),
+        "",
+        "",
+        formatCsvText(session.startedAt),
+        "",
+        formatCsvText(session.status),
+        formatCsvText(session.channel || DEFAULT_CHANNEL),
+      ].join(CSV_SEPARATOR),
+    ];
+  }
+  return records.map((record) =>
     [
       formatCsvText(record.responseId),
       formatCsvText(record.surveyName),
@@ -60,11 +86,15 @@ export function sessionToCsvRows(session: ExportSession): string[] {
 /**
  * Teilnahmebasiert: eine Sitzung ergibt einen Datensatz mit den festen Spalten und einer Antwort je Frage
  * (Schlüssel: technischer Fragename, Typ getrennt in `types`, `unknown` entfällt). Ohne Antworten: `null`
- * (wie beim ereignisbasierten Export keine Zeile). Den Spaltenkopf `(type)name` bildet das Frontend.
+ * (wie beim ereignisbasierten Export keine Zeile), mit `includeEmpty` ein Datensatz ohne Antworten.
+ * Den Spaltenkopf `(type)name` bildet das Frontend.
  */
-export function sessionToParticipationRecord(session: ExportSession): ParticipationRecord | null {
+export function sessionToParticipationRecord(
+  session: ExportSession,
+  options: ExportOptions = {},
+): ParticipationRecord | null {
   const entries = Object.entries(session.answers ?? {});
-  if (entries.length === 0) return null;
+  if (entries.length === 0 && !options.includeEmpty) return null;
 
   const answers: Record<string, string> = {};
   const types: Record<string, string> = {};

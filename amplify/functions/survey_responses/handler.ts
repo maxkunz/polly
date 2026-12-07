@@ -175,9 +175,15 @@ async function submitSurveyResponse(event: AnyApiGwEvent, tenantId: string): Pro
     return jsonResponse(400, { message: "conversationId and surveyId are required" });
   }
 
-  if (!body.questionName && !body.isCompleted) {
-    return jsonResponse(400, { message: "questionName or isCompleted: true is required" });
+  // Ohne Frage (fehlend oder "" aus der Data Action) und ohne Wert ist es der Start der Umfrage: legt nur die
+  // Sitzung an (Status partial, answers {}), damit auch Anrufe ohne beantwortete Frage im Report erscheinen können.
+  // Ein Wert ohne Frage bleibt ein Fehler, sonst ginge die Antwort mit 200 verloren. Der Name wird nur für die
+  // Prüfung getrimmt, gespeichert wird er unverändert (gleicher Schlüssel wie bisher).
+  const hasQuestion = typeof body.questionName === "string" && body.questionName.trim() !== "";
+  if (!hasQuestion && hasAnswerValue(body.value)) {
+    return jsonResponse(400, { message: "questionName is required when value is set" });
   }
+  body = { ...body, questionName: hasQuestion ? body.questionName : undefined };
 
   if (!isValidSurveyId(surveyId)) {
     return jsonResponse(400, { message: "surveyId must be a UUID" });
@@ -227,6 +233,12 @@ async function submitSurveyResponse(event: AnyApiGwEvent, tenantId: string): Pro
     message: "Saved successfully",
     session: sessionResult.Attributes ?? {},
   });
+}
+
+/** Wert gesetzt: nicht fehlend, nicht null und kein leerer/blanker String (die Data Action schickt "" beim Start). */
+function hasAnswerValue(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  return typeof value !== "string" || value.trim() !== "";
 }
 
 /**

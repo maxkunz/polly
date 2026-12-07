@@ -429,13 +429,15 @@ export const la: MessageSchema = {
 			currentMonth: "Mensis currens",
 			lastMonth: "Mensis proximus"
 		},
-		hint: "Tempus ad initium sessionis percontationis refertur (primum responsum).",
+		hint: "Tempus ad initium sessionis percontationis refertur.",
 		version: "Versio percontationis",
 		type: "Genus relationis",
 		types: {
 			events: "Per eventum (versus unus pro responso)",
 			participation: "Per participationem (versus unus pro participatione)"
 		},
+		includeEmpty: "Sessiones sine responsis includere",
+		includeEmptyHint: "Etiam participationes sine ullo responso, e. g. telephonum ante primam quaestionem depositum vel vacuum missum. Campi responsorum vacui manent.",
 		allVersions: "Omnes versiones",
 		versionOption: "v{version} ({sessions})",
 		summary: {
@@ -447,10 +449,10 @@ export const la: MessageSchema = {
 			partial: "Currentes",
 			timedOut: "Interruptae",
 			tooltips: {
-				sessions: "Omnes participationes percontationis in tempore electo inceptae (saltem unum responsum).",
+				sessions: "Omnes participationes percontationis in tempore electo inceptae.",
 				completed: "Participationes quibus percontatio usque ad finem peracta est.",
-				partial: "Participationes quae nunc currunt vel quarum ultimum responsum minus quam 30 minutis abest.",
-				timedOut: "Participationes ante tempus relictae (e. g. telephonum depositum vel colloquium clausum) – 30 minuta sine alio responso."
+				partial: "Participationes quae nunc currunt vel quarum ultima actio minus quam 30 minutis abest.",
+				timedOut: "Participationes ante tempus relictae (e. g. telephonum depositum vel colloquium clausum) – 30 minuta sine alia actione."
 			},
 			empty: "In tempore electo nullae sessiones exstant."
 		},
@@ -461,6 +463,8 @@ export const la: MessageSchema = {
 		errors: {
 			invalidRange: "Quaeso, tempus validum elige (Ab non post Usque ad esse potest).",
 			missingToken: "Nullum signum accessus Genesys adest. Quaeso, iterum ingredere.",
+			participationNotSupported: "Relatio per participationes a backend non sustinetur. Quaeso, backend renova.",
+			participationInvalidResponse: "Relatio per participationes responsum invalidum a backend accepit.",
 			generic: "Error in relatione legenda"
 		}
 	},

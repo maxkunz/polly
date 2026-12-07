@@ -426,13 +426,15 @@ export const de = {
 			currentMonth: "Aktueller Monat",
 			lastMonth: "Letzter Monat"
 		},
-		hint: "Der Zeitraum bezieht sich auf den Start der Umfrage-Sitzung (erste Antwort).",
+		hint: "Der Zeitraum bezieht sich auf den Start der Umfrage-Sitzung.",
 		version: "Survey-Version",
 		type: "Report-Typ",
 		types: {
 			events: "Ereignisbasiert (eine Zeile pro Antwort)",
 			participation: "Teilnahmebasiert (eine Zeile pro Teilnahme)"
 		},
+		includeEmpty: "Sitzungen ohne Antworten einschließen",
+		includeEmptyHint: "Auch Teilnahmen ohne eine einzige Antwort, z. B. vor der ersten Frage aufgelegt oder leer abgeschickt. Die Antwortfelder bleiben leer.",
 		allVersions: "Alle Versionen",
 		versionOption: "v{version} ({sessions})",
 		summary: {
@@ -444,10 +446,10 @@ export const de = {
 			partial: "Laufend",
 			timedOut: "Abgebrochen",
 			tooltips: {
-				sessions: "Alle Umfrage-Teilnahmen, die im gewählten Zeitraum begonnen wurden (mindestens eine Antwort).",
+				sessions: "Alle Umfrage-Teilnahmen, die im gewählten Zeitraum begonnen wurden.",
 				completed: "Teilnahmen, bei denen die Umfrage bis zum Ende durchlaufen wurde.",
-				partial: "Teilnahmen, die gerade laufen oder deren letzte Antwort weniger als 30 Minuten zurückliegt.",
-				timedOut: "Teilnahmen, die vorzeitig verlassen wurden (z. B. aufgelegt oder Chat geschlossen) – 30 Minuten ohne weitere Antwort."
+				partial: "Teilnahmen, die gerade laufen oder deren letzte Aktivität weniger als 30 Minuten zurückliegt.",
+				timedOut: "Teilnahmen, die vorzeitig verlassen wurden (z. B. aufgelegt oder Chat geschlossen) – 30 Minuten ohne weitere Aktivität."
 			},
 			empty: "Im gewählten Zeitraum gibt es keine Sitzungen."
 		},
@@ -458,6 +460,8 @@ export const de = {
 		errors: {
 			invalidRange: "Bitte einen gültigen Zeitraum wählen (Von darf nicht nach Bis liegen).",
 			missingToken: "Kein Genesys-Zugriffstoken vorhanden. Bitte neu anmelden.",
+			participationNotSupported: "Der teilnahmebasierte Report wird vom Backend nicht unterstützt. Bitte das Backend aktualisieren.",
+			participationInvalidResponse: "Der teilnahmebasierte Report hat eine ungültige Antwort vom Backend erhalten.",
 			generic: "Fehler beim Laden des Reports"
 		}
 	},

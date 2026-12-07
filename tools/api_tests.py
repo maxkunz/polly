@@ -579,6 +579,26 @@ def tests_survey_responses(suite: Suite, api: PollyApi, cfg: argparse.Namespace,
         suite.case(f"[{number}] POST /survey-responses – {qtype} Antwort" + (", Session abschließen" if last else ""),
                    answer(name, qtype, value, last))
 
+    # Start der Umfrage wie der Bot-Flow vor der Begrüßung: ohne Frage, Felder als "" aus der Data Action
+    start_id = f"{conversation_id}-start"
+    suite.case("[ST1] POST /survey-responses – Start ohne Frage (200, Sitzung ohne Antworten)",
+               lambda: api.genesys("POST", "/survey-responses", body={
+                   "conversationId": start_id, "surveyId": cfg.survey_id, "surveyName": cfg.survey_name,
+                   "surveyVersion": cfg.survey_version, "questionName": "", "questionType": "", "value": "",
+                   "isCompleted": False}))
+
+    def empty_partial_session(res: Response) -> Optional[str]:
+        item = (res.json() or {}).get("item") if isinstance(res.json(), dict) else None
+        if not isinstance(item, dict):
+            return "Feld item fehlt"
+        if item.get("answers") != {} or item.get("status") != "partial":
+            return f"erwartet answers={{}} und status=partial, erhalten answers={item.get('answers')!r}, status={item.get('status')!r}"
+        return None
+
+    suite.case("[ST2] GET /survey-responses/session – Start-Sitzung (answers {}, partial)",
+               lambda: api.genesys("GET", "/survey-responses/session", params={"conversationId": start_id}),
+               200, empty_partial_session)
+
     suite.section("Auswertung")
     suite.case("[7] GET /survey-responses/session",
                lambda: api.genesys("GET", "/survey-responses/session", params={"conversationId": conversation_id}))
@@ -628,6 +648,27 @@ def tests_survey_responses(suite: Suite, api: PollyApi, cfg: argparse.Namespace,
     suite.case("[12h] GET /survey-responses/export – unbekanntes layout (400)",
                lambda: api.genesys("GET", "/survey-responses/export", params={**window, "layout": "pivot"}), 400)
 
+    def mentions_start(expected: bool) -> BodyCheck:
+        def check(res: Response) -> Optional[str]:
+            found = f"{start_id};" in res.text or f'"{start_id}"' in res.text
+            return None if found == expected else f"Start-Sitzung {start_id} {'fehlt' if expected else 'unerwartet enthalten'}"
+        return check
+
+    # Zeitfenster nur um die eben angelegte Start-Sitzung: so steht sie sicher im ersten Teilstück,
+    # auch wenn die Testumfrage in den letzten 30 Tagen viele Sitzungen hat
+    recent = {"surveyId": cfg.survey_id,
+              "from": (now - timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+              "to": (now + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S.999Z")}
+    suite.case("[12i] GET /survey-responses/export – ohne includeEmpty fehlt die Sitzung ohne Antworten",
+               lambda: api.genesys("GET", "/survey-responses/export", params=recent), 200, mentions_start(False))
+    suite.case("[12j] GET /survey-responses/export?includeEmpty=true (Zeile mit leeren Fragefeldern)",
+               lambda: api.genesys("GET", "/survey-responses/export", params={**recent, "includeEmpty": "true"}),
+               200, mentions_start(True))
+    suite.case("[12k] GET /survey-responses/export?layout=sessions&includeEmpty=true (Datensatz ohne Antworten)",
+               lambda: api.genesys("GET", "/survey-responses/export",
+                                   params={**recent, "layout": "sessions", "includeEmpty": "true"}),
+               200, mentions_start(True))
+
 
 def tests_survey_responses_errors(suite: Suite, api: PollyApi, cfg: argparse.Namespace, conversation_id: str) -> None:
     suite.section("Fehlerfälle: POST /survey-responses")
@@ -637,9 +678,11 @@ def tests_survey_responses_errors(suite: Suite, api: PollyApi, cfg: argparse.Nam
 
     suite.case("[13] fehlende conversationId (400)",
                lambda: api.genesys("POST", "/survey-responses", body=nps), 400)
-    suite.case("[14] kein questionName, kein isCompleted (400)",
+    # Ohne questionName und ohne value ist es der Start der Umfrage ([ST1]); ein Wert ohne Frage bleibt ein Fehler
+    suite.case("[14] value ohne questionName (400)",
                lambda: api.genesys("POST", "/survey-responses",
-                                   body={"conversationId": conversation_id, "surveyId": cfg.survey_id}), 400)
+                                   body={"conversationId": conversation_id, "surveyId": cfg.survey_id,
+                                         "questionName": "", "questionType": "nps", "value": "5"}), 400)
     suite.case("[15] kein Token (401)",
                lambda: api.public("POST", "/survey-responses",
                                   body={"conversationId": conversation_id, **nps}), 401)

@@ -10,7 +10,8 @@ Vorher kann man den Report zeitlich filtern, indem man ein von - bis Datum einst
 
 - Standard: die letzten 30 Tage. Schnellauswahl: Heute, Letzte 7 Tage, Letzte 30 Tage, Aktueller Monat, Letzter Monat.
 - Die Tage werden in der **lokalen Zeitzone** gewählt (von 00:00:00.000 bis 23:59:59.999) und als UTC an das Backend übergeben.
-- Der Zeitraum bezieht sich auf den **Start der Umfrage-Sitzung** (Zeitpunkt der ersten Antwort, Feld `surveyStartedAt`),
+- Der Zeitraum bezieht sich auf den **Start der Umfrage-Sitzung** (Feld `surveyStartedAt`; im Telefonkanal der Start der
+  Umfrage vor der Begrüßung, bei älteren Sitzungen die erste Antwort, im Web das Absenden),
   nicht auf `answeredAt` der einzelnen Antwort. Eine Sitzung, die vor Mitternacht beginnt und danach endet,
   wird komplett dem Starttag zugerechnet.
 - Optional kann auf eine **Survey-Version** gefiltert werden. Das Dropdown wird aus der Vorschau befüllt
@@ -29,6 +30,10 @@ Vorher kann man den Report zeitlich filtern, indem man ein von - bis Datum einst
   - *Ereignisbasiert*: eine Zeile pro Antwort (Format [unten](#csv-format)).
   - *Teilnahmebasiert*: eine Zeile pro Sitzung (Anruf bzw. Web-Teilnahme), die Fragen als Spalten am Ende
     (Format [unten](#csv-format-teilnahmebasiert)).
+- **Sitzungen ohne Antworten einschließen** (Checkbox, Standard aus, gilt für beide Report-Typen, Parameter
+  `includeEmpty=true`): nimmt auch Sitzungen ohne eine einzige Antwort auf, z. B. Anrufer, die vor der ersten Frage
+  aufgelegt haben, oder leer abgeschickte Web-Umfragen ohne Pflichtfragen. Die Vorschau zählt solche Sitzungen immer mit;
+  ohne Checkbox kann die Datei deshalb weniger Sitzungen enthalten als die Vorschau zeigt.
 - Beim Download wird ein Fortschritt angezeigt; er kann abgebrochen werden.
 - Dateiname: `<Survey-Name>_ereignisbasiert_<surveyId>.csv` bzw. `<Survey-Name>_teilnahmebasiert_<surveyId>.csv`
   (feste Kennungen, unabhängig von der Sprache der Oberfläche; Zeitraum und Version stehen nicht im Namen).
@@ -67,14 +72,15 @@ responseId;Survey Name;Survey-Version;QuestionId;Type;answeredAt;value;status;Ch
 | `Survey-Version` | `surveyVersion`; fehlt sie, zählt die Sitzung als Version `1` (wie in der Vorschau und beim Versionsfilter) |
 | `QuestionId` | technischer Fragename (`questionName`, z. B. `nps_ce9b05b7`) – eine Fragen-UUID wird nicht gespeichert |
 | `Type` | technischer Typ: `yes_no`, `nps`, `rating`, `choice`, `comment` |
-| `answeredAt` | Zeitpunkt der Antwort, ISO-8601 in UTC |
+| `answeredAt` | Zeitpunkt der Antwort, ISO-8601 in UTC (bei Sitzungen ohne Antworten: Start der Sitzung) |
 | `value` | Antwortwert (`yes_no`: `true`/`false`, `nps`/`rating`: Zahl, `choice`: Label, `comment`: Text) |
 | `status` | Sitzungsstatus: `partial`, `completed`, `timed_out` (Ergänzung zur ursprünglichen Spezifikation, zum Filtern in Excel) |
 | `Channel` | Kanal der Sitzung: `web` (Web-Umfrage) oder `flow` (Architect Flow). Bestehende Antworten ohne Feld `channel` erscheinen als `flow`. Immer die letzte Spalte. |
 
 Regeln:
 
-- Eine Zeile pro Antwort. Sitzungen ohne Antworten erzeugen keine Zeile. Ein erneut gesendeter Wert überschreibt die
+- Eine Zeile pro Antwort. Sitzungen ohne Antworten erzeugen keine Zeile, mit `includeEmpty` genau eine Zeile, in der
+  `QuestionId`, `Type` und `value` leer sind; `answeredAt` enthält dann den Start der Sitzung. Ein erneut gesendeter Wert überschreibt die
   Antwort (es zählt der letzte Wert je Frage).
 - Trennzeichen `;`, Zeilenende `\r\n`. Felder mit `;`, `"` oder Zeilenumbrüchen werden nach RFC 4180 gequotet
   (`"` wird verdoppelt).
@@ -98,7 +104,8 @@ responseId;Survey Name;Survey-Version;startedAt;status;Channel;(yes_no)zufrieden
 
 Regeln:
 
-- Eine Zeile pro Sitzung, Sitzungen ohne Antworten erzeugen keine Zeile. Nicht beantwortete Fragen bleiben leer.
+- Eine Zeile pro Sitzung, Sitzungen ohne Antworten erzeugen keine Zeile (mit `includeEmpty` eine Zeile mit leeren
+  Fragespalten). Nicht beantwortete Fragen bleiben leer.
 - Es gibt nur Spalten für Fragen, die im Ergebnis mindestens einmal beantwortet wurden.
 - Spaltenreihenfolge: zuerst die Fragen der aktuellen Umfrage (Entwurf) in Editor-Reihenfolge, Folgefragen direkt hinter
   ihrer Frage; danach Fragen, die es dort nicht mehr gibt (ältere Versionen), in der Reihenfolge ihres ersten Auftretens.
