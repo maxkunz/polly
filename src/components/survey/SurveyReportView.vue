@@ -420,18 +420,22 @@ onBeforeUnmount(() => {
 						:disabled="isDownloading"
 					/>
 				</div>
-				<div class="flex flex-col gap-1 w-72 max-w-full">
-					<div class="flex items-center gap-2">
-						<Checkbox
-							v-model="includeEmpty"
-							inputId="report-include-empty"
-							binary
-							:disabled="isDownloading"
-							aria-describedby="report-include-empty-hint"
-						/>
-						<label for="report-include-empty" class="text-sm text-[var(--p-text-color)]">{{ t("report.includeEmpty") }}</label>
-					</div>
-					<small id="report-include-empty-hint" class="text-xs text-[var(--p-surface-600)]">{{ t("report.includeEmptyHint") }}</small>
+				<!-- Höhe wie die Eingabefelder, damit die Checkbox mittig zu ihnen steht -->
+				<div class="flex items-center gap-2 min-h-10">
+					<Checkbox
+						v-model="includeEmpty"
+						inputId="report-include-empty"
+						binary
+						:disabled="isDownloading"
+						aria-describedby="report-include-empty-hint"
+					/>
+					<label for="report-include-empty" class="text-sm text-[var(--p-text-color)]">{{ t("report.includeEmpty") }}</label>
+					<i
+						v-tooltip.top="t('report.includeEmptyHint')"
+						class="pi pi-info-circle text-xs text-[var(--p-surface-600)] cursor-help"
+						aria-hidden="true"
+					/>
+					<span id="report-include-empty-hint" class="sr-only">{{ t("report.includeEmptyHint") }}</span>
 				</div>
 			</div>
 
